@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8">
+<title>Шогі зі стрілками</title>
+<meta name="claude:search" content="Гра Шогі (японські шахи) для двох гравців з кольоровими стрілками ходів для всіх фігур, переборів на 4 ходи, дошками для роздумів (до 30) та збереженням стану.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f1ea;--fg:#222;--card:#fff;--bd:#c9c2b3;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d1b18;--fg:#eee;--card:#2a2723;--bd:#4a443b}}
+:root[data-theme="dark"]{--bg:#1d1b18;--fg:#eee;--card:#2a2723;--bd:#4a443b}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px system-ui,sans-serif;padding:8px}
+.w{max-width:460px;margin:0 auto}
+.bd{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px;margin:10px 0}
+.bar{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-bottom:6px}
+.bar b{flex:1 1 100%}
+button{font:inherit;padding:5px 9px;border:1px solid var(--bd);border-radius:7px;background:var(--bg);color:var(--fg)}
+button.on{background:#f2c200;color:#000}
+svg{width:100%;display:block;user-select:none;-webkit-user-select:none}
+.hand{min-height:34px;display:flex;gap:5px;flex-wrap:wrap;align-items:center;font-size:13px}
+.st{margin:6px 0 0;font-size:14px;min-height:20px}
+.lg span{display:inline-block;padding:1px 7px;border-radius:5px;margin:2px;color:#000;font-size:13px}
+h1{font-size:19px;margin:6px 0}h2{font-size:16px}
+</style></head><body><div class="w">
+<h1>☗ Шогі зі стрілками</h1>
+<div class="bar"><label><input type="checkbox" id="sa" checked> Показувати стрілки</label></div>
+<div id="main"></div>
+<h2>Дошки роздумів (<span id="cnt">0</span>/30)</h2>
+<div id="an"></div>
+<div class="bd" style="font-size:14px;line-height:1.45">
+<h2>Стрілки</h2>
+<div class="lg"><span style="background:#1faa3a">зелена — хід</span><span style="background:#e02020">червона — взяття</span><span style="background:#f2c200">жовта — після 4 півходів свої беруть рівну</span><span style="background:#1e66ff;color:#fff">синя — свої беруть більшу</span><span style="background:#8a2be2;color:#fff">фіолетова — чужі беруть рівну</span><span style="background:#ff5fa8">рожева — чужі беруть більшу</span></div>
+<p>Для кожного ходу кожної фігури робиться повний перебір 4 півходів (хід, відповідь, хід, відповідь) за матеріалом. Прозорість: хто ходить — 45%, хто не ходить — 30%. У переборі скидання з руки не враховується.</p>
+<h2>Правила Шогі</h2>
+<p><b>Мета:</b> поставити мат королю (王/玉). Чорні (знизу) ходять першими, ходять по черзі.</p>
+<p><b>Ходи:</b> Король — 1 клітинка в усі боки. Ладʼя 飛 — по прямих, слон 角 — по діагоналях. Золотий генерал 金 — 1 вперед, вбік, назад, і по діагоналі вперед. Срібний 銀 — 1 вперед і по всіх діагоналях. Кінь 桂 — стрибок на 2 вперед і 1 вбік (єдиний, що перестрибує). Спис 香 — будь-скільки вперед. Пішак 歩 — 1 вперед (бʼє так само).</p>
+<p><b>Перетворення:</b> у трьох останніх рядах противника (входячи, всередині, виходячи) фігуру можна перетворити (крім короля й золотого). Пішак, спис, кінь, срібний → ходять як золотий. Ладʼя → дракон 龍 (+ крок по діагоналі), слон → кінь-дракон 馬 (+ крок по прямій). Пішак і спис на останньому ряду, кінь на двох останніх — перетворюються обовʼязково.</p>
+<p><b>Скидання:</b> побиту фігуру беремо в руку й замість ходу ставимо на будь-яку вільну клітинку своїм кольором (непере­творену). Обмеження: не можна скинути пішака на вертикаль, де вже є свій непереторений пішак; пішака й спис — на останній ряд, коня — на два останніх; скидання не повинно лишати свого короля під шахом.</p>
+<p><b>Шах:</b> ходом, що лишає свого короля під боєм, ходити не можна. Якщо ходів немає — мат.</p>
+<p><b>Дошки роздумів:</b> «⬇ Копія» робить копію позиції (з історією) нижче, на ній можна грати ходи за обох і гортати ◀ ▶. Максимум 30. «✕» викидає дошку. Усе зберігається автоматично — вийшов і зайшов, гра на місці.</p>
+</div></div>
+<script>
+const VAL=[0,1,3,3,5,6,8,10,1000],base=t=>t>8?t-8:t,BV=p=>VAL[base(p<0?-p:p)];
+const D=[[-1,-1],[-1,1],[1,-1],[1,1]],O=[[-1,0],[1,0],[0,-1],[0,1]],G=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,0]];
+const ST={1:[[-1,0]],3:[[-2,-1],[-2,1]],4:[[-1,-1],[-1,0],[-1,1],[1,-1],[1,1]],5:G,9:G,10:G,11:G,12:G,8:D.concat(O),14:O,15:D};
+const SL={2:[[-1,0]],6:D,14:D,7:O,15:O};
+const KJ={1:'歩',2:'香',3:'桂',4:'銀',5:'金',6:'角',7:'飛',8:'王',9:'と',10:'杏',11:'圭',12:'全',14:'馬',15:'龍'};
+function snap0(){const b=Array(81).fill(0),bk=[2,3,4,5,8,5,4,3,2];
+ for(let c=0;c<9;c++){b[c]=-bk[c];b[72+c]=bk[c];b[9+c]=0;b[18+c]=-1;b[54+c]=1}
+ b[10]=-7;b[16]=-6;b[64]=6;b[70]=7;return{b,h:[Array(8).fill(0),Array(8).fill(0)],t:0,l:null}}
+function gen(S,side,drops,co){
+ const b=S.b,sg=side?-1:1,mv=[],lo=side?6:0,hi=side?8:2,last=side?8:0;
+ for(let i=0;i<81;i++){const p=b[i];if(!p||(p>0)!=(side==0))continue;
+  const t=p<0?-p:p,r=(i/9)|0,c=i%9;
+  const add=(r2,c2)=>{const j=r2*9+c2,q=b[j];if(q&&(q>0)==(p>0))return 0;
+   if(!(co&&!q)){const can=t<8&&t!=5&&((r>=lo&&r<=hi)||(r2>=lo&&r2<=hi)),d=Math.abs(r2-last),must=((t==1||t==2)&&d==0)||(t==3&&d<2);
+    if(can)mv.push([i,j,1,0]);if(!(can&&must))mv.push([i,j,0,0])}
+   return !q};
+  for(const[dr,dc]of ST[t]||[]){const r2=r+dr*sg,c2=c+dc;if(r2>=0&&r2<9&&c2>=0&&c2<9)add(r2,c2)}
+  for(const[dr,dc]of SL[t]||[]){let r2=r+dr*sg,c2=c+dc;while(r2>=0&&r2<9&&c2>=0&&c2<9){if(!add(r2,c2))break;r2+=dr*sg;c2+=dc}}}
+ if(drops&&!co){const h=S.h[side];for(let t=1;t<8;t++){if(!h[t])continue;
+  for(let j=0;j<81;j++){if(b[j])continue;const d=Math.abs(((j/9)|0)-last);
+   if((t<3&&d==0)||(t==3&&d<2))continue;
+   if(t==1){let nf=0;for(let k=j%9;k<81;k+=9)if(b[k]==(side?-1:1)){nf=1;break}if(nf)continue}
+   mv.push([-1,j,0,t])}}}
+ return mv}
+function make(S,m,side){const[f,t,pr,d]=m,b=S.b;
+ if(f<0){b[t]=(side?-1:1)*d;S.h[side][d]--;return 0}
+ const p=b[f],cap=b[t];if(cap)S.h[side][base(cap<0?-cap:cap)]++;
+ b[t]=pr?p+(p>0?8:-8):p;b[f]=0;return cap}
+function unmake(S,m,side,cap){const[f,t,pr,d]=m,b=S.b;
+ if(f<0){b[t]=0;S.h[side][d]++;return}
+ let p=b[t];if(pr)p-=(p>0?8:-8);b[f]=p;b[t]=cap;if(cap)S.h[side][base(cap<0?-cap:cap)]--}
+function inCheck(S,side){const k=S.b.indexOf(side?-8:8);return k>=0&&gen(S,1-side,0).some(m=>m[1]==k)}
+function legal(S,side,dr){const r=[];for(const m of gen(S,side,dr)){const c=make(S,m,side),bad=inCheck(S,side);unmake(S,m,side,c);if(!bad)r.push(m)}return r}
+function srch(S,side,d,al,be){if(!d)return 0;const ms=gen(S,side,0,d==1);if(!ms.length)return 0;
+ const sc=m=>S.b[m[1]]?BV(S.b[m[1]]):0;ms.sort((x,y)=>sc(y)-sc(x));let best=-1e9;
+ for(const m of ms){const g=sc(m);if(g>=1000)return 1000;const c=make(S,m,side),v=g-srch(S,1-side,d-1,-be,-al);unmake(S,m,side,c);
+  if(v>best){best=v;if(v>al)al=v;if(al>=be)break}}
+ return best}
+function pvf(S,side,d){if(!d)return -1;const ms=gen(S,side,0);if(!ms.length)return -1;let bm=null,bv=-1e9,bg=-1;
+ for(const m of ms){const g=S.b[m[1]]?BV(S.b[m[1]]):0;if(g>=1000)return side;const c=make(S,m,side),v=g-srch(S,1-side,d-1,-1e9,1e9);unmake(S,m,side,c);
+  if(v>bv||(v==bv&&g>bg)){bv=v;bm=m;bg=g}}
+ if(bg>0)return side;const c=make(S,bm,side),r=pvf(S,1-side,d-1);unmake(S,bm,side,c);return r}
+function calc(S0){const S={b:S0.b.slice(),h:[S0.h[0].slice(),S0.h[1].slice()]},out=new Map;
+ for(const side of[0,1])for(const m of legal(S,side,0)){const k=m[0]*81+m[1];if(out.has(k))continue;
+  const g=S.b[m[1]]?BV(S.b[m[1]]):0,c=make(S,m,side),v=g-srch(S,1-side,3,-1e9,1e9);let col=g>0?'red':'green';
+  if(v>0)col='blue';else if(v<0)col='pink';else if(g>0)col='yellow';else{const f=pvf(S,1-side,3);if(f==side)col='yellow';else if(f==1-side)col='purple'}
+  unmake(S,m,side,c);out.set(k,{f:m[0],t:m[1],side,col})}
+ return[...out.values()]}
+const COL={green:'#1faa3a',red:'#e02020',yellow:'#f2c200',blue:'#1e66ff',purple:'#8a2be2',pink:'#ff5fa8'};
+const REG={},AN=[],ARR=new Map,Q=[];let NID=0,SHOW=true,run=0,MAIN;
+const keyOf=S=>S.b.join()+'|'+S.h[0].join('')+'|'+S.h[1].join('')+S.t;
+function enq(b){if(!Q.includes(b))Q.push(b);pump()}
+function pump(){if(run||!Q.length)return;run=1;setTimeout(()=>{const b=Q.shift();
+ if(b&&(b.main||AN.includes(b))){const S=b.cur(),k=keyOf(S);if(!ARR.has(k)){ARR.set(k,calc(S));if(ARR.size>150)ARR.delete(ARR.keys().next().value)}b.render()}
+ run=0;pump()},30)}
+function save(){try{localStorage.setItem('shogi_v1',JSON.stringify({m:MAIN.d,a:AN.map(x=>x.d)}))}catch(e){}}
+function arrowSvg(a,mover){const x1=a.f%9*40+20,y1=((a.f/9)|0)*40+20,x2=a.t%9*40+20,y2=((a.t/9)|0)*40+20,an=Math.atan2(y2-y1,x2-x1),ux=Math.cos(an),uy=Math.sin(an);
+ const sx=x1+ux*9,sy=y1+uy*9,ex=x2-ux*5,ey=y2-uy*5,bx=ex-ux*9,by=ey-uy*9,c=COL[a.col];
+ return`<g opacity="${a.side==mover?.45:.3}" stroke="${c}" fill="${c}"><line x1="${sx}" y1="${sy}" x2="${bx}" y2="${by}" stroke-width="2.5"/><polygon stroke="none" points="${ex},${ey} ${bx-uy*5},${by+ux*5} ${bx+uy*5},${by-ux*5}"/></g>`}
+class Bd{constructor(main,d){this.main=main;this.id=main?'m':'a'+(NID++);this.d=d||{hist:[snap0()],idx:0};this.sel=null;this.pp=null;REG[this.id]=this;
+ this.el=document.createElement('div');this.el.className='bd';document.getElementById(main?'main':'an').appendChild(this.el)}
+ cur(){return this.d.hist[this.d.idx]}
+ go(n){const d=this.d,i=d.idx+n;if(i<0||i>=d.hist.length)return;d.idx=i;this.sel=this.pp=null;save();this.render()}
+ cell(i){if(this.pp)return;const S=this.cur(),L=this.L;
+  if(this.sel){const ms=L.filter(m=>m.t==undefined&&(this.sel.drop?(m[0]<0&&m[3]==this.sel.drop):m[0]==this.sel.from)&&m[1]==i);
+   if(ms.length==1)return this.play(ms[0]);if(ms.length==2){this.pp=ms;return this.render()}}
+  const p=S.b[i];this.sel=p&&(p>0)==(S.t==0)?{from:i}:null;this.render()}
+ drop(t){if(this.pp)return;this.sel={drop:t};this.render()}
+ pro(k){const m=this.pp[k];this.play(m)}
+ play(m){const S=this.cur(),C={b:S.b.slice(),h:[S.h[0].slice(),S.h[1].slice()],t:S.t^1,l:[m[0],m[1]]};make(C,m,S.t);
+  this.d.hist.length=this.d.idx+1;this.d.hist.push(C);this.d.idx++;this.sel=this.pp=null;save();this.render()}
+ reset(){this.d={hist:[snap0()],idx:0};this.sel=this.pp=null;save();this.render()}
+ copy(){if(AN.length>=30)return;const d={hist:this.d.hist.slice(0,this.d.idx+1),idx:this.d.idx};const b=new Bd(false,d);AN.push(b);save();renderAll()}
+ del(){const i=AN.indexOf(this);if(i<0)return;AN.splice(i,1);this.el.remove();delete REG[this.id];save();renderAll()}
+ render(){const S=this.cur(),id=this.id,L=this.L=legal(S,S.t,1),chk=inCheck(S,S.t),key=keyOf(S),A=SHOW?ARR.get(key):null;
+  if(SHOW&&!A)enq(this);
+  const tg=new Set;if(this.sel)for(const m of L)if(this.sel.drop?(m[0]<0&&m[3]==this.sel.drop):m[0]==this.sel.from)tg.add(m[1]);
+  let s=`<svg viewBox="0 0 360 360"><rect width="360" height="360" fill="#d3d3d3"/>`;
+  if(S.l)for(const i of S.l)if(i>=0)s+=`<rect x="${i%9*40}" y="${((i/9)|0)*40}" width="40" height="40" fill="#f2c200" opacity=".3"/>`;
+  if(this.sel&&this.sel.from!=null)s+=`<rect x="${this.sel.from%9*40}" y="${((this.sel.from/9)|0)*40}" width="40" height="40" fill="#1e66ff" opacity=".3"/>`;
+  for(let k=0;k<=9;k++)s+=`<path d="M${k*40} 0V360M0 ${k*40}H360" stroke="#5a3a22" stroke-width="1.2" fill="none"/>`;
+  for(const[r,c]of[[3,3],[3,6],[6,3],[6,6]])s+=`<circle cx="${c*40}" cy="${r*40}" r="3" fill="#5a3a22"/>`;
+  for(let i=0;i<81;i++){const p=S.b[i];if(!p)continue;const t=p<0?-p:p,cx=i%9*40+20,cy=((i/9)|0)*40+20;
+   s+=`<g transform="translate(${cx},${cy})${p<0?' rotate(180)':''}"><polygon points="0,-17 12,-12 15,16 -15,16 -12,-12" fill="#f3dfa8" stroke="#5a3a22"/><text y="7" text-anchor="middle" font-size="19" fill="${t>8?'#c00':'#111'}" font-family="serif">${t==8&&p<0?'玉':KJ[t]}</text></g>`}
+  if(A)for(const a of A)s+=arrowSvg(a,S.t);
+  for(const i of tg)s+=`<circle cx="${i%9*40+20}" cy="${((i/9)|0)*40+20}" r="6" fill="#1e66ff" opacity=".6"/>`;
+  for(let i=0;i<81;i++)s+=`<rect x="${i%9*40}" y="${((i/9)|0)*40}" width="40" height="40" fill="transparent" onclick="REG['${id}'].cell(${i})"/>`;
+  s+='</svg>';
+  const hand=side=>{let h='';for(let t=7;t>=1;t--){const n=S.h[side][t];if(n)h+=`<button class="${this.sel&&this.sel.drop==t&&S.t==side?'on':''}" onclick="${S.t==side?`REG['${id}'].drop(${t})`:''}">${KJ[t]}×${n}</button>`}return`<div class="hand">${side?'Білі (зверху)':'Чорні (знизу)'} в руці: ${h||'—'}</div>`};
+  const who=S.t?'Білі':'Чорні';let st=!L.length?`${chk?'Мат!':'Немає ходів.'} Перемогли ${S.t?'Чорні':'Білі'}.`:`Хід: ${who}${chk?' — ШАХ!':''}`;
+  if(SHOW&&!A)st+=' · рахую стрілки…';
+  if(this.pp)st=`Перетворити? <button onclick="REG['${id}'].pro(0)">Так</button> <button onclick="REG['${id}'].pro(1)">Ні</button>`;
+  const n=this.d.idx,N=this.d.hist.length-1,ttl=this.main?'Головна дошка':'Роздуми №'+(AN.indexOf(this)+1);
+  const bar=`<div class="bar"><b>${ttl} <small>(хід ${n}/${N})</small></b><button onclick="REG['${id}'].go(-1)">◀ Назад</button><button onclick="REG['${id}'].go(1)">Вперед ▶</button>`+
+   (this.main?`<button onclick="REG['${id}'].reset()">Нова гра</button><button onclick="REG['${id}'].copy()">⬇ Копія вниз</button>`:`<button onclick="REG['${id}'].copy()">⬇ Копія</button><button onclick="REG['${id}'].del()">✕ Викинути</button>`)+'</div>';
+  this.el.innerHTML=bar+hand(1)+s+hand(0)+`<div class="st">${st}</div>`}}
+function renderAll(){MAIN.render();AN.forEach(b=>b.render());document.getElementById('cnt').textContent=AN.length}
+MAIN=new Bd(true);
+try{const j=JSON.parse(localStorage.getItem('shogi_v1')||'null');if(j&&j.m&&j.m.hist&&j.m.hist.length){MAIN.d=j.m;(j.a||[]).slice(0,30).forEach(d=>AN.push(new Bd(false,d)))}}catch(e){}
+document.getElementById('sa').onchange=e=>{SHOW=e.target.checked;renderAll()};
+renderAll();
+</script></body></html>
